@@ -1,7 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
-from mpl_toolkits.mplot3d import Axes3D
-from scipy.linalg import expm
+import sympy as sp
 
 
 def format_not_int_number(x):
@@ -46,6 +45,44 @@ def gs(vectors, normalize=True):
     return basis
 
 
+def matrix_exponential_analytic(A):
+    t = sp.Symbol('t', real=True)
+    A_sym = sp.Matrix(A)
+    eigvals = A_sym.eigenvals()
+    eigvects = A_sym.eigenvects()
+    P_list = []
+    for val, mult, vecs in eigvects:
+        for vec in vecs:
+            P_list.append(vec)
+    P = sp.Matrix.hstack(*P_list)
+    D = sp.diag(*[sp.exp(val * t) for val in eigvals.keys()])
+    P_inv = P.inv()
+    return P * D * P_inv
+
+
+def print_sym_matrix(mat, name=""):
+    if name:
+        print(f"{name}:")
+    for i in range(mat.rows):
+        row = []
+        for j in range(mat.cols):
+            elem = mat[i, j]
+            if elem == 0:
+                row.append("0")
+            else:
+                elem_str = str(sp.simplify(elem))
+                elem_str = elem_str.replace("1.0*", "").replace("1*", "")
+                elem_str = elem_str.replace(".0", "")
+                import re
+                elem_str = re.sub(r'exp\(([^)]+)\)', r'e^(\1)', elem_str)
+                elem_str = elem_str.replace("*", "")
+                elem_str = elem_str.replace("-", " - ")
+                elem_str = elem_str.replace("  ", " ")
+                row.append(elem_str)
+        print(f" [{ ' '.join(row)}]")
+    print()
+
+
 def draw_cube(A, eigvals, eigvecs):
     vertices = np.array([[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1],
                          [-1, 1, -1], [1, 1, -1], [1, 1, 1], [-1, 1, 1]])
@@ -65,7 +102,7 @@ def draw_cube(A, eigvals, eigvecs):
         ax.quiver(0, 0, 0, v[0], v[1], v[2], color=colors[i], linewidth=3,
                   arrow_length_ratio=0.2, label=f'λ={eigvals[i]:.2f}')
     ax.set_xlabel('X'); ax.set_ylabel('Y'); ax.set_zlabel('Z')
-    ax.set_title('Действие A на куб')
+    ax.set_title('Действие оператора на куб')
     ax.legend()
     plt.show()
 
@@ -97,8 +134,8 @@ def main():
     print()
 
     coeffs = np.poly(A)
-    print("3. Характеристический многочлен:")
-    print(f"p(λ) = {coeffs[0]:.4f} λ³ + {coeffs[1]:.4f} λ² + {coeffs[2]:.4f} λ + {coeffs[3]:.4f}")
+    print("3. Проверка теоремы Гамильтона-Кэли:")
+    print(f"p(λ) = {coeffs[0]:.4f} λ^3 + {coeffs[1]:.4f} λ^2 + {coeffs[2]:.4f} λ + {coeffs[3]:.4f}")
     pA = np.zeros_like(A)
     for i, c in enumerate(coeffs):
         power = 3 - i
@@ -109,12 +146,8 @@ def main():
     print_matr(pA, "p(A)")
     print(f"p(A) - нулевая матрица? {np.allclose(pA, np.zeros_like(pA))}\n")
 
-    t = 1.0
-    print(f"4. Матричная экспонента e^(A·{t})")
-    print_matr(expm(A * t), "Численное значение:")
-    P = eigvecs
-    D_exp = np.diag(np.exp(eigvals * t))
-    print_matr(P @ D_exp @ np.linalg.inv(P), "Аналитическое значение (диагонализация)")
+    exp_At = matrix_exponential_analytic(A)
+    print_sym_matrix(exp_At, "4. Экспонента оператора e^(At)")
 
     print("5. Дополнительные проверки:")
     print(f"Симметричность (A^T == A): {np.allclose(A, A.T)}")
