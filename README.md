@@ -19,5 +19,5 @@ A = [[2, 1, 0], [0, 3, 0], [0, 0, 4]]
 ## Запуск
 
 ```bash
-pip install numpy matplotlib scipy
+pip install numpy matplotlib sympy
 python operator_lab.py
